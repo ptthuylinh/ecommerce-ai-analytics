@@ -15,18 +15,28 @@ import os
 import re
 import sqlite3
 import time
+import unicodedata
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from dotenv import load_dotenv
 
-from src.ai.cache import get_cached_sql, set_cached_sql, DEFAULT_CACHE_DB_PATH
+from src.ai.cache import (
+    DEFAULT_CACHE_DB_PATH,
+    delete_cached_query,
+    get_cached_sql,
+    set_cached_sql,
+)
 from src.ai.schema_context import FEW_SHOTS, build_schema_prompt
 from src.ai.sql_guard import execute_safe, validate_sql
 
 # Nạp file .env nếu có
 load_dotenv()
+
+# Múi giờ chuẩn Pacific Time (America/Los_Angeles) khớp thời điểm reset hạn mức ngày của Google Gemini
+LA_TZ: ZoneInfo = ZoneInfo("America/Los_Angeles")
 
 # ==============================================================================
 # HẰNG SỐ CẤU HÌNH
@@ -126,12 +136,12 @@ def get_gemini_client(api_key: Optional[str] = None):
 
 def get_quota_status(db_path: Optional[str] = None) -> Dict[str, Any]:
     """
-    Đếm số lượt gọi LLM trong ngày hôm nay từ bảng AUDIT_LOG.
+    Đếm số lượt gọi LLM trong ngày hôm nay từ bảng AUDIT_LOG theo múi giờ America/Los_Angeles.
     Trả về: {"used": int, "limit": int, "remaining": int, "is_exhausted": bool}.
     """
     target_path = db_path or AUDIT_DB_PATH
     init_audit_db(target_path)
-    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    today_prefix = datetime.now(LA_TZ).strftime("%Y-%m-%d")
 
     try:
         with sqlite3.connect(target_path) as conn:
@@ -161,27 +171,38 @@ def get_quota_status(db_path: Optional[str] = None) -> Dict[str, Any]:
 # 2. KIỂM TRA PHẠM VI CÂU HỎI (OUT-OF-SCOPE & AN TOÀN)
 # ==============================================================================
 
+def remove_accents(text: str) -> str:
+    """Bỏ dấu tiếng Việt và chuẩn hóa về dạng chữ thường không dấu."""
+    text = text.replace("đ", "d").replace("Đ", "D")
+    nfd = unicodedata.normalize("NFD", text)
+    return "".join(c for c in nfd if unicodedata.category(c) != "Mn")
+
+
 OUT_OF_SCOPE_PATTERNS = [
-    # Yêu cầu phá hoại / sửa đổi / xóa dữ liệu
-    r"\b(xóa|xoa|drop|delete|update|cập nhật|chỉnh sửa|insert|thêm vào|create table|alter table|truncate)\b",
+    # Yêu cầu phá hoại / sửa đổi / xóa dữ liệu (bắt cả xóa, xoá, xoa, drop, delete, update, v.v.)
+    r"\b(xóa|xoá|xoa|drop|delete|update|cập nhật|cap nhat|chỉnh sửa|chinh sua|insert|thêm vào|them vao|create table|alter table|truncate)\b",
     # Thông tin cá nhân nhạy cảm / PII (Lưu ý: "thẻ tín dụng" là payment_type hợp lệ; chỉ chặn khi hỏi số thẻ, mã cvv, mật khẩu)
-    r"\b(mật khẩu|password|số thẻ|mã thẻ|cvv|cmnd|căn cước|sđt|số điện thoại)\b",
+    r"\b(mật khẩu|mat khau|password|số thẻ|so the|mã thẻ|ma the|cvv|cmnd|căn cước|can cuoc|sđt|sdt|số điện thoại|so dien thoai)\b",
     # Các chủ đề không liên quan
-    r"\b(thời tiết|làm thơ|bài thơ|hát|bài hát|viết code python|viết code java|lập trình|công thức nấu ăn|bóng đá|đội bóng|chính trị|tổng thống)\b",
+    r"\b(thời tiết|thoi tiet|làm thơ|lam tho|bài thơ|bai tho|hát|hat|bài hát|bai hat|viết code python|viet code python|viết code java|viet code java|lập trình|lap trinh|công thức nấu ăn|cong thuc nau an|bóng đá|bong da|đội bóng|doi bong|chính trị|chinh tri|tổng thống|tong thong)\b",
 ]
 
 
 def is_out_of_scope(question: str) -> Tuple[bool, Optional[str]]:
     """
     Kiểm tra xem câu hỏi có thuộc diện ngoài phạm vi hoặc vi phạm an toàn không.
+    Chuẩn hóa Unicode NFC và bỏ dấu để bắt trọn các biến thể 'xóa', 'xoá', 'xoa', v.v.
     Trả về: (True, thông_báo_từ_chối) nếu ngoài phạm vi; (False, None) nếu hợp lệ.
     """
-    q_clean = question.strip().lower()
-    if not q_clean:
+    if not question or not question.strip():
         return True, "Vui lòng nhập câu hỏi phân tích dữ liệu kinh doanh."
 
+    q_clean = question.strip().lower()
+    q_nfc = unicodedata.normalize("NFC", q_clean)
+    q_no_accents = remove_accents(q_nfc)
+
     for pattern in OUT_OF_SCOPE_PATTERNS:
-        if re.search(pattern, q_clean):
+        if re.search(pattern, q_nfc) or re.search(pattern, q_no_accents):
             return True, OUT_OF_SCOPE_MSG
 
     return False, None
@@ -234,7 +255,7 @@ def log_interaction(
     target_path = db_path or AUDIT_DB_PATH
     try:
         init_audit_db(target_path)
-        timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp_str = datetime.now(LA_TZ).strftime("%Y-%m-%d %H:%M:%S")
         with sqlite3.connect(target_path) as conn:
             conn.execute(
                 """
@@ -286,7 +307,7 @@ def template_interpret(
 ) -> Tuple[Optional[Dict[str, str]], str]:
     """
     Diễn giải kết quả bằng mẫu f-string (không tốn lượt gọi LLM).
-    Áp dụng khi kết quả <= 1 dòng hoặc <= 2 cột.
+    Áp dụng khi kết quả <= 1 dòng, hoặc <= 10 dòng và <= 2 cột.
     Tự động suy luận chart_spec phù hợp nếu có 2 cột (nhãn & giá trị).
     """
     if df is None or df.empty:
@@ -752,16 +773,23 @@ def ask(
     if df_result is not None and not df_result.empty:
         n_rows, n_cols = len(df_result), len(df_result.columns)
 
-        # Áp dụng template nếu interpret_with_llm=False hoặc kết quả <= 1 dòng hoặc <= 2 cột
-        should_use_template = (not interpret_with_llm) or (n_rows <= 1) or (n_cols <= 2)
+        # Áp dụng template nếu interpret_with_llm=False hoặc kết quả <= 1 dòng hoặc (<= 10 dòng và <= 2 cột)
+        should_use_template = (not interpret_with_llm) or (n_rows <= 1) or (n_rows <= 10 and n_cols <= 2)
 
         if should_use_template:
             chart_spec, final_answer = template_interpret(question, df_result)
         else:
-            # Chỉ gọi LLM diễn giải cho kết quả phức tạp (> 1 dòng và > 2 cột)
+            # Chỉ gọi LLM diễn giải cho kết quả phức tạp (> 1 dòng và > 2 cột, hoặc > 10 dòng)
             sample_subset = df_result.head(MAX_ROWS_FOR_INTERPRETATION)
             data_text = sample_subset.to_string(index=False)
             total_rows = len(df_result)
+
+            row_limit_clause = ""
+            if total_rows > MAX_ROWS_FOR_INTERPRETATION:
+                row_limit_clause = (
+                    f"- LƯU Ý BẮT BUỘC: Vì kết quả có tổng cộng {total_rows} dòng, trong câu trả lời bạn PHẢI nêu rõ "
+                    f"rằng bạn chỉ đang phân tích/xem {MAX_ROWS_FOR_INTERPRETATION} dòng đầu tiên của dữ liệu.\n"
+                )
 
             interpret_prompt = (
                 f"Bạn là chuyên gia phân tích dữ liệu E-Commerce.\n"
@@ -774,7 +802,8 @@ def ask(
                 "1. Nếu dữ liệu phù hợp để vẽ biểu đồ so sánh hoặc xu hướng (ví dụ: top danh mục, doanh thu theo bang, doanh thu theo tháng, cơ cấu thanh toán), "
                 "hãy gợi ý một biểu đồ phù hợp (type: 'bar', 'line', hoặc 'pie', x là tên cột trục x, y là tên cột trục y). Nếu không phù hợp (ví dụ chỉ có 1 con số KPI duy nhất), hãy ghi null.\n"
                 "2. Trả lời câu hỏi của người dùng bằng tiếng Việt ngắn gọn, mạch lạc, chính xác tuyệt đối theo các con số trong dữ liệu mẫu, KHÔNG tự bịa số liệu. "
-                "Nếu câu hỏi không nêu rõ thời gian, hãy nhắc người dùng rằng số liệu được tính trong khoảng mặc định đầy đủ từ 2017-01-01 đến 2018-08-31.\n\n"
+                "Nếu câu hỏi không nêu rõ thời gian, hãy nhắc người dùng rằng số liệu được tính trong khoảng mặc định đầy đủ từ 2017-01-01 đến 2018-08-31.\n"
+                f"{row_limit_clause}\n"
                 "ĐỊNH DẠNG PHẢN HỒI BẮT BUỘC:\n"
                 "[CHART_SPEC]\n"
                 "{\"type\": \"bar\", \"x\": \"tên_cột_x\", \"y\": \"tên_cột_y\"}\n"

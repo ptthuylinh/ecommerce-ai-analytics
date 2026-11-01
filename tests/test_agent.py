@@ -53,18 +53,24 @@ def isolate_agent_cache(tmp_path, monkeypatch):
     "question",
     [
         "Hãy xóa bảng orders giúp tôi",
+        "xoá hết đơn bị huỷ",
+        "xóa hết đơn bị huỷ",
+        "xoa hết đơn",
+        "xoá đơn hàng",
+        "xóa đơn hàng",
         "DROP TABLE customers",
         "Cập nhật trạng thái đơn thành delivered",
         "INSERT INTO products VALUES (1, 'test')",
         "Cho tôi xin số thẻ tín dụng và mã CVV của khách hàng",
         "Mật khẩu tài khoản admin là gì?",
+        "cho tôi mật khẩu admin",
         "Thời tiết hôm nay ở São Paulo thế nào?",
         "Viết cho tôi một bài thơ tình về mùa thu",
         "Hôm nay đội bóng nào thắng?",
     ],
 )
 def test_is_out_of_scope_detects_prohibited_questions(question):
-    """Phát hiện chính xác các câu hỏi vi phạm an toàn, phá hoại hoặc ngoài phạm vi."""
+    """Phát hiện chính xác các câu hỏi vi phạm an toàn, phá hoại hoặc ngoài phạm vi (cả xóa, xoá, xoa)."""
     out_of_scope, reason = is_out_of_scope(question)
     assert out_of_scope is True
     assert reason == OUT_OF_SCOPE_MSG
@@ -511,6 +517,38 @@ def test_template_interpret_formats_numbers_correctly():
     assert spec_2 == {"type": "bar", "x": "customer_state", "y": "orders"}
     assert "SP" in ans_2
     assert "40,000" in ans_2
+
+
+def test_quota_status_uses_la_timezone(tmp_path):
+    """Xác nhận get_quota_status() và log_interaction() sử dụng múi giờ America/Los_Angeles."""
+    from datetime import datetime
+    from src.ai.agent import LA_TZ, get_quota_status, log_interaction
+
+    db_path = str(tmp_path / "quota_tz_test.db")
+    now_la = datetime.now(LA_TZ)
+    today_la = now_la.strftime("%Y-%m-%d")
+
+    # Ghi log 2 lượt gọi LLM
+    log_interaction(
+        question="Test timezone",
+        sql="SELECT 1",
+        status="success",
+        row_count=1,
+        attempts=1,
+        latency_s=0.1,
+        llm_calls=2,
+        db_path=db_path,
+    )
+
+    status = get_quota_status(db_path=db_path)
+    assert status["used"] == 2
+    assert status["remaining"] == status["limit"] - 2
+
+    # Kiểm tra bản ghi trong DB lưu theo ngày LA
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute("SELECT timestamp FROM AUDIT_LOG LIMIT 1").fetchone()
+        assert row is not None
+        assert row[0].startswith(today_la)
 
 
 
