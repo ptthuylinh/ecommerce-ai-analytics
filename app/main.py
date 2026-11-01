@@ -134,7 +134,15 @@ def main():
                 "Trợ lý thông minh hỗ trợ truy vấn số liệu kinh doanh bằng ngôn ngữ tự nhiên tiếng Việt (Text-to-SQL). "
                 "Khai thác insight, phân tích xu hướng và đề xuất quyết định quản trị tức thì."
             )
-            st.info("🧠 Phân hệ AI hội thoại đang phát triển.")
+            st.success("⚡ Sẵn sàng hoạt động")
+            try:
+                st.page_link(
+                    "pages/03_ai_agent.py",
+                    label="Khám phá Trợ lý AI (Text-to-SQL)",
+                    icon="🤖",
+                )
+            except Exception:
+                pass
 
     st.write("")
 
@@ -145,20 +153,31 @@ def main():
             """
             👈 **Thanh điều hướng Sidebar (bên trái màn hình):**
             - Nhấn vào **`01_dashboard`** trên thanh Sidebar để mở **Bảng điều khiển quản trị (Executive BI Dashboard)**.
-            - Trang Dashboard cho phép bạn lọc dữ liệu linh hoạt theo khoảng thời gian, bang/khu vực và danh mục ngành hàng.
+            - Nhấn vào **`03_ai_agent`** để trò chuyện trực tiếp với **Trợ lý AI Text-to-SQL** (hỏi đáp số liệu kinh doanh).
             - Toàn bộ 4 tab phân tích (Tổng quan, Giao hàng, Sản phẩm, Khách hàng) được xử lý trực tiếp trong RAM với tốc độ tức thì.
             - Cuối trang Dashboard, bạn có thể sử dụng tính năng **Xuất báo cáo (UC04)** để tải dữ liệu CSV (utf-8-sig) hoặc Excel đa sheet (.xlsx).
             """
         )
         st.write("")
-        try:
-            st.page_link(
-                "pages/01_dashboard.py",
-                label="👉 Nhấn vào đây để truy cập ngay 01_dashboard (Executive Dashboard)",
-                icon="📊",
-            )
-        except Exception:
-            pass
+        c_link1, c_link2 = st.columns(2)
+        with c_link1:
+            try:
+                st.page_link(
+                    "pages/01_dashboard.py",
+                    label="📊 Mở ngay 01_dashboard (Executive Dashboard)",
+                    icon="📊",
+                )
+            except Exception:
+                pass
+        with c_link2:
+            try:
+                st.page_link(
+                    "pages/03_ai_agent.py",
+                    label="🤖 Mở ngay 03_ai_agent (Trợ lý AI Text-to-SQL)",
+                    icon="🤖",
+                )
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

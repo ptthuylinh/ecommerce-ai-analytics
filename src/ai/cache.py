@@ -150,3 +150,27 @@ def get_cache_stats(db_path: Optional[str] = None) -> Dict[str, Any]:
             }
     except Exception:
         return {"total_cached_queries": 0, "total_cache_hits": 0}
+
+
+def delete_cached_query(question: str, db_path: Optional[str] = None) -> bool:
+    """
+    Xóa một câu hỏi khỏi cache SQLite (dùng khi người dùng đánh dấu câu trả lời sai).
+    Trả về True nếu đã xóa thành công bản ghi, False nếu không tìm thấy hoặc lỗi.
+    """
+    key = normalize_question(question)
+    if not key:
+        return False
+
+    target_path = db_path or DEFAULT_CACHE_DB_PATH
+    if not os.path.exists(target_path):
+        return False
+
+    try:
+        with sqlite3.connect(target_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM AGENT_CACHE WHERE query_key = ?;", (key,))
+            conn.commit()
+            return cursor.rowcount > 0
+    except Exception:
+        return False
+
