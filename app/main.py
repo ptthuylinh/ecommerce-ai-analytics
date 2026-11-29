@@ -111,9 +111,12 @@ def main():
             )
     with c4:
         with st.container(border=True):
+            min_short = f"{stats['min_date'][5:7]}/{stats['min_date'][2:4]}"
+            max_short = f"{stats['max_date'][5:7]}/{stats['max_date'][2:4]}"
             st.metric(
                 label="📅 Khoảng thời gian",
-                value=f"{stats['min_date'][:7]} → {stats['max_date'][:7]}",
+                value=f"{min_short}–{max_short}",
+                help=f"Dữ liệu đầy đủ từ {stats['min_date']} đến {stats['max_date']}",
             )
 
     st.write("")
