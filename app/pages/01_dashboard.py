@@ -130,77 +130,31 @@ def render_kpi_cards(kpi_curr, kpi_prev, filters=None):
         score_help = f"Điểm đánh giá trung bình: {score_curr:.2f}".replace(".", ",") + " / 5,0 sao"
         ontime_help = f"Tỷ lệ giao đúng hạn: {ontime_curr:.1f}%".replace(".", ",")
 
+    def _render_card(col, label, metric_key, curr_val, prev_val, help_text):
+        raw_delta = format_kpi_delta(metric_key, curr_val, prev_val, is_valid_prev)
+        # Khi chưa có kỳ trước hợp lệ ("—"), ẩn delta để tránh Streamlit tự vẽ mũi tên xanh "↑ —"
+        delta_val = None if raw_delta == "—" else raw_delta
+        with col:
+            with st.container(border=True):
+                st.metric(
+                    label=label,
+                    value=format_kpi_value(metric_key, curr_val),
+                    delta=delta_val,
+                    delta_color="normal",
+                    help=help_text,
+                )
+
     # ------------------ HÀNG 1: QUY MÔ KINH DOANH (3 THẺ) ------------------
     r1_col1, r1_col2, r1_col3 = st.columns(3)
-
-    # 1. Doanh thu
-    with r1_col1:
-        with st.container(border=True):
-            st.metric(
-                label="Doanh thu",
-                value=format_kpi_value("total_revenue", rev_curr),
-                delta=format_kpi_delta("total_revenue", rev_curr, rev_prev, is_valid_prev),
-                delta_color="normal",
-                help=rev_help,
-            )
-
-    # 2. Đơn hàng
-    with r1_col2:
-        with st.container(border=True):
-            st.metric(
-                label="Đơn hàng",
-                value=format_kpi_value("total_orders", ord_curr),
-                delta=format_kpi_delta("total_orders", ord_curr, ord_prev, is_valid_prev),
-                delta_color="normal",
-                help=ord_help,
-            )
-
-    # 3. Khách hàng
-    with r1_col3:
-        with st.container(border=True):
-            st.metric(
-                label="Khách hàng",
-                value=format_kpi_value("total_customers", cust_curr),
-                delta=format_kpi_delta("total_customers", cust_curr, cust_prev, is_valid_prev),
-                delta_color="normal",
-                help=cust_help,
-            )
+    _render_card(r1_col1, "Doanh thu", "total_revenue", rev_curr, rev_prev, rev_help)
+    _render_card(r1_col2, "Đơn hàng", "total_orders", ord_curr, ord_prev, ord_help)
+    _render_card(r1_col3, "Khách hàng", "total_customers", cust_curr, cust_prev, cust_help)
 
     # ------------------ HÀNG 2: HIỆU QUẢ & VẬN HÀNH (3 THẺ) ------------------
     r2_col1, r2_col2, r2_col3 = st.columns(3)
-
-    # 4. AOV (TB/đơn)
-    with r2_col1:
-        with st.container(border=True):
-            st.metric(
-                label="AOV (TB/đơn)",
-                value=format_kpi_value("avg_order_value", aov_curr),
-                delta=format_kpi_delta("avg_order_value", aov_curr, aov_prev, is_valid_prev),
-                delta_color="normal",
-                help=aov_help,
-            )
-
-    # 5. Đánh giá TB (/5)
-    with r2_col2:
-        with st.container(border=True):
-            st.metric(
-                label="Đánh giá TB (/5)",
-                value=format_kpi_value("avg_review_score", score_curr),
-                delta=format_kpi_delta("avg_review_score", score_curr, score_prev, is_valid_prev),
-                delta_color="normal",
-                help=score_help,
-            )
-
-    # 6. Giao đúng hạn
-    with r2_col3:
-        with st.container(border=True):
-            st.metric(
-                label="Giao đúng hạn",
-                value=format_kpi_value("on_time_rate", ontime_curr),
-                delta=format_kpi_delta("on_time_rate", ontime_curr, ontime_prev, is_valid_prev),
-                delta_color="normal",
-                help=ontime_help,
-            )
+    _render_card(r2_col1, "AOV (TB/đơn)", "avg_order_value", aov_curr, aov_prev, aov_help)
+    _render_card(r2_col2, "Đánh giá TB (/5)", "avg_review_score", score_curr, score_prev, score_help)
+    _render_card(r2_col3, "Giao đúng hạn", "on_time_rate", ontime_curr, ontime_prev, ontime_help)
 
 
 def render_highlights_container(kpi_curr, df_monthly, df_top_cat):
