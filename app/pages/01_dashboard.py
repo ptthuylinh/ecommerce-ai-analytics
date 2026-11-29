@@ -1000,11 +1000,11 @@ def render_export_section(kpi_curr, df_orders):
 # ==============================================================================
 
 def main():
-    # 1. Render Sidebar bộ lọc và điều hướng thống nhất
-    filters = render_sidebar_filters()
+    # 1. Render điều hướng thống nhất trên cùng Sidebar, sau đó là bộ lọc phân tích
     with st.sidebar:
-        st.divider()
         render_sidebar_nav()
+        st.divider()
+    filters = render_sidebar_filters()
 
     # 2. Tiêu đề ứng dụng
     start_date = filters["start_date"]

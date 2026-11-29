@@ -120,10 +120,9 @@ def main():
         limit=SESSION_LLM_LIMIT,
     )
 
-    # 3. SIDEBAR THỐNG NHẤT LIGHT MODE
+    # 3. SIDEBAR THỐNG NHẤT LIGHT MODE (Menu cố định trên cùng, trạng thái phiên bên dưới)
     with st.sidebar:
-        st.markdown("### 🤖 Trợ lý AI Text-to-SQL")
-        st.caption("UC03: Trò chuyện & Truy vấn dữ liệu bằng ngôn ngữ tự nhiên")
+        render_sidebar_nav()
         st.divider()
 
         st.markdown("#### 📊 Trạng thái Hạn mức")
@@ -140,9 +139,6 @@ def main():
         if st.button("🗑️ Làm mới phiên chat", use_container_width=True):
             st.session_state.chat_messages = []
             st.rerun()
-
-        st.divider()
-        render_sidebar_nav()
 
     # 4. THẺ CHỈ BÁO HẠN MỨC & CẢNH BÁO PHẠM VI
     m_col1, m_col2 = st.columns(2)

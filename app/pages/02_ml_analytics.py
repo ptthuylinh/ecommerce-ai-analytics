@@ -475,10 +475,9 @@ def render_rfm_tab():
 
 def main():
     with st.sidebar:
-        st.markdown("### 🧠 ML & RFM Analytics")
-        st.caption("UC02: Dự báo rủi ro vận hành & Phân khúc khách hàng")
-        st.divider()
         render_sidebar_nav()
+        st.divider()
+        st.caption("UC02: Dự báo rủi ro giao trễ & Phân khúc khách hàng RFM")
 
     st.title("🧠 Machine Learning & Customer Intelligence (UC02)")
     st.markdown(

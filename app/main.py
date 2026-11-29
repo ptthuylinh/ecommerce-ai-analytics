@@ -68,11 +68,8 @@ def load_db_overview():
 
 
 def main():
-    # 1. Khởi tạo thanh điều hướng Sidebar thống nhất
+    # 1. Khởi tạo thanh điều hướng Sidebar thống nhất (ẩn menu tự động qua config.toml)
     with st.sidebar:
-        st.markdown("### 🛍️ E-Commerce Analytics")
-        st.caption("Nền tảng Phân tích BI, ML & Trợ lý AI")
-        st.divider()
         render_sidebar_nav()
         st.divider()
         st.caption("E-Commerce AI Analytics Platform v2.0")

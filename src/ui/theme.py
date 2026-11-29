@@ -68,7 +68,7 @@ def register_plotly_template():
     pio.templates.default = "olist"
 
 
-# 3. Clean Light Mode CSS (non-blocking, zero dark-mode overrides)
+# 3. Clean Light Mode CSS (non-blocking, crisp layout & tight sidebar spacing)
 def inject_css():
     """Apply lightweight, high-contrast Light Mode polish consistently across all pages."""
     t = TOKENS
@@ -82,12 +82,19 @@ section[data-testid="stSidebar"] {{
     background-color: {t['surface']} !important;
     border-right: 1px solid {t['border']} !important;
 }}
+[data-testid="stSidebarContent"] {{
+    padding-top: 1.25rem !important;
+}}
+section[data-testid="stSidebar"] hr {{
+    margin: 0.75rem 0 !important;
+}}
 section[data-testid="stSidebar"] * {{
     color: {t['text']};
 }}
 div[data-testid="stVerticalBlockBorderWrapper"] {{
     border-radius: 12px !important;
     border-color: {t['border']} !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }}
 .stTabs [data-baseweb="tab-list"] {{
     gap: 8px;
@@ -99,10 +106,12 @@ div[data-testid="stVerticalBlockBorderWrapper"] {{
     st.markdown(css, unsafe_allow_html=True)
 
 
-# 4. Unified Sidebar Navigation Block
+# 4. Unified Brand Header + Sidebar Navigation Block
 def render_sidebar_nav():
-    """Render consistent quick navigation links in the sidebar across all 4 pages."""
-    st.markdown("### 🧭 Điều hướng hệ thống")
+    """Render consistent Brand Header + Navigation menu at the top of the sidebar across all 4 pages."""
+    st.markdown("### 🛍️ E-Commerce Analytics")
+    st.caption("BI • Predictive ML • AI Agent")
+    st.divider()
     try:
         st.page_link("main.py", label="Trang chủ giới thiệu", icon="🏠")
         st.page_link("pages/01_dashboard.py", label="Bảng điều khiển BI", icon="📊")
