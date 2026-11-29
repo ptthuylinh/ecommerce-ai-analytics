@@ -38,6 +38,7 @@ st.set_page_config(
     page_title="ML Prediction & Customer RFM | E-Commerce Analytics",
     page_icon="🧠",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 inject_css()

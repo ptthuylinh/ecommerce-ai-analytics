@@ -58,6 +58,7 @@ st.set_page_config(
     page_title="E-Commerce Executive Dashboard",
     page_icon="📊",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 inject_css()
@@ -434,12 +435,15 @@ def render_overview_tab(kpi_curr, kpi_prev, df_monthly, df_top_cat, filters=None
                 fig_top5.update_traces(
                     texttemplate="R$ %{text:,.0f}",
                     textposition="outside",
+                    cliponaxis=False,
                 )
+                max_top5 = float(top5_cat["total_sales"].max()) if not top5_cat.empty else 1.0
                 fig_top5.update_layout(
-                    xaxis=dict(showgrid=False, showticklabels=False),
+                    coloraxis_showscale=False,
+                    xaxis=dict(showgrid=False, showticklabels=False, range=[0, max_top5 * 1.32]),
                     yaxis=dict(showgrid=False),
                     height=345,
-                    margin=dict(l=10, r=40, t=20, b=10),
+                    margin=dict(l=10, r=30, t=20, b=10),
                 )
                 show_chart(fig_top5)
 
@@ -734,11 +738,14 @@ def render_products_tab(top_n_choice, df_items):
             fig_cat.update_traces(
                 texttemplate="R$ %{text:,.0f}" if is_revenue else "%{text:,}",
                 textposition="outside",
+                cliponaxis=False,
             )
+            max_cat_val = float(df_cat_sorted[sort_col].max()) if not df_cat_sorted.empty else 1.0
             fig_cat.update_layout(
                 height=480,
-                xaxis=dict(showgrid=False, showticklabels=False),
-                margin=dict(l=10, r=50, t=20, b=10),
+                coloraxis_showscale=False,
+                xaxis=dict(showgrid=False, showticklabels=False, range=[0, max_cat_val * 1.32]),
+                margin=dict(l=10, r=30, t=20, b=10),
             )
             show_chart(fig_cat)
 
@@ -820,11 +827,17 @@ def render_customers_tab(df_states, repeat_rate, df_payment, df_heatmap):
                     color="revenue",
                     color_continuous_scale="Blues",
                 )
-                fig_state_rev.update_traces(texttemplate="R$ %{text:,.0f}", textposition="outside")
+                fig_state_rev.update_traces(
+                    texttemplate="R$ %{text:,.0f}",
+                    textposition="outside",
+                    cliponaxis=False,
+                )
+                max_state_rev = float(top_states_rev["revenue"].max()) if not top_states_rev.empty else 1.0
                 fig_state_rev.update_layout(
                     height=380,
-                    xaxis=dict(showgrid=False, showticklabels=False),
-                    margin=dict(l=10, r=50, t=20, b=10),
+                    coloraxis_showscale=False,
+                    xaxis=dict(showgrid=False, showticklabels=False, range=[0, max_state_rev * 1.32]),
+                    margin=dict(l=10, r=30, t=20, b=10),
                 )
                 show_chart(fig_state_rev)
 
