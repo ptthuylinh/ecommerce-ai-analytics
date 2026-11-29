@@ -551,6 +551,40 @@ def test_quota_status_uses_la_timezone(tmp_path):
         assert row[0].startswith(today_la)
 
 
+def test_bilingual_language_detection_and_english_interpretation(tmp_path):
+    """Verify bilingual EN/VI detection, English template output, and English LLM prompt."""
+    from src.ai.agent import detect_question_language, template_interpret
+
+    assert detect_question_language("What are the top 5 categories by revenue?") == "en"
+    assert detect_question_language("Top 5 danh mục bán chạy nhất?") == "vi"
+    assert detect_question_language("doanh thu theo thang") == "vi"
+
+    df_single = pd.DataFrame({"total_orders": [96478]})
+    _, ans_en = template_interpret("How many delivered orders are there?", df_single)
+    assert "Analysis result" in ans_en
+    assert "96,478" in ans_en
+
+    audit_db = str(tmp_path / "bilingual_audit.db")
+    mock_client = MagicMock()
+    valid_sql = (
+        "SELECT customer_city, customer_state, COUNT(DISTINCT customer_id) AS total_customers "
+        "FROM customers GROUP BY customer_city, customer_state ORDER BY total_customers DESC LIMIT 3;"
+    )
+    mock_client.models.generate_content.side_effect = [
+        MockLLMResponse(f"```sql\n{valid_sql}\n```"),
+        MockLLMResponse('[CHART_SPEC]\nnull\n[ANSWER]\nTop city is Sao Paulo.'),
+    ]
+    res = ask(
+        question="Show top 3 cities and states by customer count",
+        client=mock_client,
+        audit_db_path=audit_db,
+    )
+    assert res["error"] is None
+    assert "Top city is Sao Paulo" in res["answer"]
+    second_prompt = mock_client.models.generate_content.call_args_list[1].kwargs["contents"]
+    assert "in English" in second_prompt
+
+
 
 # ==============================================================================
 # 4. SMOKE TEST VỚI GEMINI THẬT (@pytest.mark.llm)

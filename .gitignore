@@ -224,8 +224,9 @@ data/raw/*
 data/processed/*
 
 
-# Bỏ qua mô hình nặng
+# Bỏ qua mô hình nặng (nhưng giữ lại delay_model.pkl nhẹ <5MB phục vụ Streamlit Cloud)
 models/*.pkl
+!models/delay_model.pkl
 
 # Bỏ qua mã khóa bảo mật (API Key)
 .env

@@ -138,11 +138,12 @@ def build_agent_chart(
                 x=x_display_col,
                 y=y_col,
                 color_discrete_sequence=[PRIMARY_COLOR],
+                template="plotly_white",
             )
             fig.update_traces(
                 marker_line_color=SECONDARY_COLOR,
                 marker_line_width=1,
-                opacity=0.9,
+                opacity=0.92,
             )
 
         elif chart_type == "line":
@@ -152,6 +153,7 @@ def build_agent_chart(
                 y=y_col,
                 markers=True,
                 color_discrete_sequence=[PRIMARY_COLOR],
+                template="plotly_white",
             )
             fig.update_traces(
                 line=dict(width=3, color=PRIMARY_COLOR),
@@ -165,6 +167,7 @@ def build_agent_chart(
                 values=y_col,
                 hole=0.45,
                 color_discrete_sequence=DONUT_COLORS,
+                template="plotly_white",
             )
             fig.update_traces(
                 textposition="inside",
@@ -173,18 +176,25 @@ def build_agent_chart(
 
         if fig is not None:
             fig.update_layout(
+                template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(family="Inter, sans-serif", size=12),
+                font=dict(
+                    family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                    color="#0F172A",
+                    size=12,
+                ),
                 margin=dict(l=10, r=10, t=30, b=10),
                 xaxis=dict(
                     title=str(x_col),
                     showgrid=False,
+                    tickfont=dict(color="#475569"),
                 ),
                 yaxis=dict(
                     title=str(y_col),
                     showgrid=True,
-                    gridcolor="rgba(255,255,255,0.08)",
+                    gridcolor="#E2E8F0",
+                    tickfont=dict(color="#475569"),
                 ),
             )
             return fig

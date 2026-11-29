@@ -21,6 +21,12 @@ def _get_db_path(db_path=None):
     return os.getenv("ECOMMERCE_DB_PATH") or os.getenv("DB_PATH") or DEFAULT_DB_PATH
 
 
+def _open_readonly_sqlite(path: str) -> sqlite3.Connection:
+    """Open SQLite database strictly in read-only URI mode."""
+    norm_path = os.path.abspath(str(path)).replace("\\", "/")
+    return sqlite3.connect(f"file:{norm_path}?mode=ro", uri=True)
+
+
 @st.cache_data(show_spinner=False)
 def load_orders_fact(db_path=None) -> pd.DataFrame:
     """
@@ -32,7 +38,7 @@ def load_orders_fact(db_path=None) -> pd.DataFrame:
     sum_review, count_review, delivery_days, delay_days, is_delayed, is_on_time.
     """
     path = _get_db_path(db_path)
-    conn = sqlite3.connect(path)
+    conn = _open_readonly_sqlite(path)
 
     query = """
     WITH p_agg AS (
@@ -129,7 +135,7 @@ def load_items_fact(db_path=None) -> pd.DataFrame:
     order_status, purchase_ts, customer_state.
     """
     path = _get_db_path(db_path)
-    conn = sqlite3.connect(path)
+    conn = _open_readonly_sqlite(path)
 
     query = """
     SELECT 

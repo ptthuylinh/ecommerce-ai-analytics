@@ -78,6 +78,43 @@ QUOTA_EXHAUSTED_MSG: str = (
     "Vui lòng thử lại vào ngày mai khi hạn mức được làm mới, hoặc sử dụng danh sách câu hỏi mẫu có sẵn trong hệ thống."
 )
 
+OUT_OF_SCOPE_MSG_EN: str = (
+    "Sorry, I am an AI analytics assistant specialized in Olist E-Commerce business metrics. "
+    "I cannot answer out-of-scope questions, access sensitive PII, or modify/delete database records."
+)
+
+MISSING_KEY_MSG_EN: str = (
+    "GEMINI_API_KEY is not configured. Please add your API key to `.env` (see `.env.example`) "
+    "or Streamlit secrets to enable live Text-to-SQL generation."
+)
+
+QUOTA_EXHAUSTED_MSG_EN: str = (
+    f"Daily AI query limit reached ({DAILY_LLM_LIMIT}/{DAILY_LLM_LIMIT} calls). "
+    "Please try again tomorrow after quota reset, or use the pre-verified sample questions."
+)
+
+VI_DIACRITICS_RE = re.compile(
+    r"[áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ]",
+    re.IGNORECASE,
+)
+VI_UNACCENTED_RE = re.compile(
+    r"\b(bao nhieu|doanh thu|don hang|khach hang|san pham|bang nao|ty le|giao tre|"
+    r"danh muc|thanh toan|la gi|cua|khong|mua lai|xoa|mat khau)\b",
+    re.IGNORECASE,
+)
+
+
+def detect_question_language(question: str) -> str:
+    """Detect user query language ('vi' for Vietnamese, 'en' for English)."""
+    if not question or not question.strip():
+        return "vi"
+    if VI_DIACRITICS_RE.search(question) or VI_UNACCENTED_RE.search(question):
+        return "vi"
+    if re.search(r"[a-zA-Z]{2,}", question):
+        return "en"
+    return "vi"
+
+
 # ==============================================================================
 # DANH SÁCH CÂU HỎI MẪU (LẤY TỪ FEW_SHOTS ĐÃ KIỂM CHỨNG)
 # ==============================================================================
@@ -306,12 +343,18 @@ def template_interpret(
     df: pd.DataFrame,
 ) -> Tuple[Optional[Dict[str, str]], str]:
     """
-    Diễn giải kết quả bằng mẫu f-string (không tốn lượt gọi LLM).
+    Diễn giải kết quả bằng mẫu f-string song ngữ EN/VI (không tốn lượt gọi LLM).
     Áp dụng khi kết quả <= 1 dòng, hoặc <= 10 dòng và <= 2 cột.
     Tự động suy luận chart_spec phù hợp nếu có 2 cột (nhãn & giá trị).
     """
+    lang = detect_question_language(question)
     if df is None or df.empty:
-        return None, "Không tìm thấy dữ liệu phù hợp với câu hỏi trong hệ thống."
+        msg_empty = (
+            "No matching records were found in the database for your query."
+            if lang == "en"
+            else "Không tìm thấy dữ liệu phù hợp với câu hỏi trong hệ thống."
+        )
+        return None, msg_empty
 
     n_rows, n_cols = len(df), len(df.columns)
     chart_spec: Optional[Dict[str, str]] = None
@@ -321,13 +364,18 @@ def template_interpret(
         if n_cols == 1:
             col_name = df.columns[0]
             val_str = format_number(df.iloc[0, 0])
-            ans = f"Kết quả phân tích: **{col_name}** đạt **{val_str}**."
+            ans = (
+                f"Analysis result: **{col_name}** is **{val_str}**."
+                if lang == "en"
+                else f"Kết quả phân tích: **{col_name}** đạt **{val_str}**."
+            )
         else:
             items_str = []
             for col in df.columns:
                 val_str = format_number(df.iloc[0][col])
                 items_str.append(f"- **{col}**: {val_str}")
-            ans = "Kết quả phân tích số liệu tổng hợp:\n" + "\n".join(items_str)
+            header = "Summary metrics:\n" if lang == "en" else "Kết quả phân tích số liệu tổng hợp:\n"
+            ans = header + "\n".join(items_str)
         return None, ans
 
     # Trường hợp 2: Có nhiều dòng nhưng <= 2 cột (ví dụ: top danh mục, doanh thu theo bang/tháng)
@@ -357,9 +405,14 @@ def template_interpret(
         else:
             top_items.append(f"{idx+1}. **{x_val}**")
 
-    ans = f"Tìm thấy **{n_rows} bản ghi** kết quả. Dưới đây là các mục dẫn đầu:\n" + "\n".join(top_items)
-    if n_rows > 5:
-        ans += f"\n*(Và còn {n_rows - 5} bản ghi khác trong bảng dữ liệu chi tiết bên dưới)*"
+    if lang == "en":
+        ans = f"Found **{n_rows} records**. Top entries:\n" + "\n".join(top_items)
+        if n_rows > 5:
+            ans += f"\n*(Plus {n_rows - 5} additional rows in the data table below)*"
+    else:
+        ans = f"Tìm thấy **{n_rows} bản ghi** kết quả. Dưới đây là các mục dẫn đầu:\n" + "\n".join(top_items)
+        if n_rows > 5:
+            ans += f"\n*(Và còn {n_rows - 5} bản ghi khác trong bảng dữ liệu chi tiết bên dưới)*"
 
     return chart_spec, ans
 
@@ -583,6 +636,8 @@ def ask(
                     "llm_calls": 0,
                 }
 
+    q_lang = detect_question_language(question)
+
     # 3. Kiểm tra Hạn mức lượt gọi LLM trong ngày
     quota = get_quota_status(db_path=audit_db_path)
     if quota["is_exhausted"]:
@@ -601,7 +656,7 @@ def ask(
         return {
             "sql": None,
             "df": None,
-            "answer": QUOTA_EXHAUSTED_MSG,
+            "answer": QUOTA_EXHAUSTED_MSG_EN if q_lang == "en" else QUOTA_EXHAUSTED_MSG,
             "chart_spec": None,
             "error": "QUOTA_EXHAUSTED",
             "attempts": 0,
@@ -629,7 +684,7 @@ def ask(
         return {
             "sql": None,
             "df": None,
-            "answer": MISSING_KEY_MSG,
+            "answer": MISSING_KEY_MSG_EN if q_lang == "en" else MISSING_KEY_MSG,
             "chart_spec": None,
             "error": "MISSING_API_KEY",
             "attempts": 0,
@@ -699,7 +754,7 @@ def ask(
                 return {
                     "sql": None,
                     "df": None,
-                    "answer": QUOTA_EXHAUSTED_MSG,
+                    "answer": QUOTA_EXHAUSTED_MSG_EN if q_lang == "en" else QUOTA_EXHAUSTED_MSG,
                     "chart_spec": None,
                     "error": "QUOTA_EXHAUSTED",
                     "attempts": attempts,
@@ -730,7 +785,7 @@ def ask(
             return {
                 "sql": None,
                 "df": None,
-                "answer": OUT_OF_SCOPE_MSG,
+                "answer": OUT_OF_SCOPE_MSG_EN if q_lang == "en" else OUT_OF_SCOPE_MSG,
                 "chart_spec": None,
                 "error": None,
                 "attempts": attempts,
@@ -784,32 +839,60 @@ def ask(
             data_text = sample_subset.to_string(index=False)
             total_rows = len(df_result)
 
-            row_limit_clause = ""
-            if total_rows > MAX_ROWS_FOR_INTERPRETATION:
-                row_limit_clause = (
-                    f"- LƯU Ý BẮT BUỘC: Vì kết quả có tổng cộng {total_rows} dòng, trong câu trả lời bạn PHẢI nêu rõ "
-                    f"rằng bạn chỉ đang phân tích/xem {MAX_ROWS_FOR_INTERPRETATION} dòng đầu tiên của dữ liệu.\n"
+            lang = detect_question_language(question)
+            if lang == "en":
+                row_limit_clause = ""
+                if total_rows > MAX_ROWS_FOR_INTERPRETATION:
+                    row_limit_clause = (
+                        f"- REQUIRED NOTE: Since the query returned {total_rows} total rows, you MUST explicitly "
+                        f"state that you are only reviewing the first {MAX_ROWS_FOR_INTERPRETATION} rows.\n"
+                    )
+                interpret_prompt = (
+                    f"You are an E-Commerce Data Analytics expert.\n"
+                    f"User question: \"{question}\"\n"
+                    f"Executed SQL query:\n{executed_sql}\n\n"
+                    f"Total rows returned: {total_rows}.\n"
+                    f"Sample data (up to first {MAX_ROWS_FOR_INTERPRETATION} rows):\n"
+                    f"{data_text}\n\n"
+                    "Perform two tasks and return the exact format below:\n"
+                    "1. If suitable for visual comparison or trend charting (e.g., top categories, revenue by state, monthly revenue, payment mix), "
+                    "suggest a chart spec (type: 'bar', 'line', or 'pie', x=column name, y=column name). Otherwise return null.\n"
+                    "2. Answer the user's question concisely and clearly in English using ONLY the exact numbers in the sample data—NEVER fabricate metrics. "
+                    "If the question does not specify a date range, mention that figures cover the default period 2017-01-01 to 2018-08-31.\n"
+                    f"{row_limit_clause}\n"
+                    "REQUIRED OUTPUT FORMAT:\n"
+                    "[CHART_SPEC]\n"
+                    "{\"type\": \"bar\", \"x\": \"x_col\", \"y\": \"y_col\"}\n"
+                    "[ANSWER]\n"
+                    "<English answer here>"
                 )
+            else:
+                row_limit_clause = ""
+                if total_rows > MAX_ROWS_FOR_INTERPRETATION:
+                    row_limit_clause = (
+                        f"- LƯU Ý BẮT BUỘC: Vì kết quả có tổng cộng {total_rows} dòng, trong câu trả lời bạn PHẢI nêu rõ "
+                        f"rằng bạn chỉ đang phân tích/xem {MAX_ROWS_FOR_INTERPRETATION} dòng đầu tiên của dữ liệu.\n"
+                    )
 
-            interpret_prompt = (
-                f"Bạn là chuyên gia phân tích dữ liệu E-Commerce.\n"
-                f"Câu hỏi của người dùng: \"{question}\"\n"
-                f"Câu lệnh SQL đã thực thi thành công:\n{executed_sql}\n\n"
-                f"Tổng số dòng kết quả tìm thấy: {total_rows}.\n"
-                f"Dữ liệu mẫu (tối đa {MAX_ROWS_FOR_INTERPRETATION} dòng đầu):\n"
-                f"{data_text}\n\n"
-                "Hãy thực hiện 2 việc và trả về đúng định dạng sau:\n"
-                "1. Nếu dữ liệu phù hợp để vẽ biểu đồ so sánh hoặc xu hướng (ví dụ: top danh mục, doanh thu theo bang, doanh thu theo tháng, cơ cấu thanh toán), "
-                "hãy gợi ý một biểu đồ phù hợp (type: 'bar', 'line', hoặc 'pie', x là tên cột trục x, y là tên cột trục y). Nếu không phù hợp (ví dụ chỉ có 1 con số KPI duy nhất), hãy ghi null.\n"
-                "2. Trả lời câu hỏi của người dùng bằng tiếng Việt ngắn gọn, mạch lạc, chính xác tuyệt đối theo các con số trong dữ liệu mẫu, KHÔNG tự bịa số liệu. "
-                "Nếu câu hỏi không nêu rõ thời gian, hãy nhắc người dùng rằng số liệu được tính trong khoảng mặc định đầy đủ từ 2017-01-01 đến 2018-08-31.\n"
-                f"{row_limit_clause}\n"
-                "ĐỊNH DẠNG PHẢN HỒI BẮT BUỘC:\n"
-                "[CHART_SPEC]\n"
-                "{\"type\": \"bar\", \"x\": \"tên_cột_x\", \"y\": \"tên_cột_y\"}\n"
-                "[ANSWER]\n"
-                "<Nội dung câu trả lời tiếng Việt ở đây>"
-            )
+                interpret_prompt = (
+                    f"Bạn là chuyên gia phân tích dữ liệu E-Commerce.\n"
+                    f"Câu hỏi của người dùng: \"{question}\"\n"
+                    f"Câu lệnh SQL đã thực thi thành công:\n{executed_sql}\n\n"
+                    f"Tổng số dòng kết quả tìm thấy: {total_rows}.\n"
+                    f"Dữ liệu mẫu (tối đa {MAX_ROWS_FOR_INTERPRETATION} dòng đầu):\n"
+                    f"{data_text}\n\n"
+                    "Hãy thực hiện 2 việc và trả về đúng định dạng sau:\n"
+                    "1. Nếu dữ liệu phù hợp để vẽ biểu đồ so sánh hoặc xu hướng (ví dụ: top danh mục, doanh thu theo bang, doanh thu theo tháng, cơ cấu thanh toán), "
+                    "hãy gợi ý một biểu đồ phù hợp (type: 'bar', 'line', hoặc 'pie', x là tên cột trục x, y là tên cột trục y). Nếu không phù hợp (ví dụ chỉ có 1 con số KPI duy nhất), hãy ghi null.\n"
+                    "2. Trả lời câu hỏi của người dùng bằng tiếng Việt ngắn gọn, mạch lạc, chính xác tuyệt đối theo các con số trong dữ liệu mẫu, KHÔNG tự bịa số liệu. "
+                    "Nếu câu hỏi không nêu rõ thời gian, hãy nhắc người dùng rằng số liệu được tính trong khoảng mặc định đầy đủ từ 2017-01-01 đến 2018-08-31.\n"
+                    f"{row_limit_clause}\n"
+                    "ĐỊNH DẠNG PHẢN HỒI BẮT BUỘC:\n"
+                    "[CHART_SPEC]\n"
+                    "{\"type\": \"bar\", \"x\": \"tên_cột_x\", \"y\": \"tên_cột_y\"}\n"
+                    "[ANSWER]\n"
+                    "<Nội dung câu trả lời tiếng Việt ở đây>"
+                )
 
             try:
                 from google.genai import types
@@ -827,12 +910,21 @@ def ask(
             except Exception:
                 chart_spec, final_answer = template_interpret(question, df_result)
     elif df_result is not None and df_result.empty:
-        final_answer = (
-            "Truy vấn SQL đã thực thi thành công nhưng hệ thống không tìm thấy bản ghi nào "
-            "phù hợp với tiêu chí lọc hoặc khoảng thời gian yêu cầu."
-        )
+        if detect_question_language(question) == "en":
+            final_answer = (
+                "The SQL query executed successfully, but no matching records were found "
+                "for the specified filters or timeframe."
+            )
+        else:
+            final_answer = (
+                "Truy vấn SQL đã thực thi thành công nhưng hệ thống không tìm thấy bản ghi nào "
+                "phù hợp với tiêu chí lọc hoặc khoảng thời gian yêu cầu."
+            )
     else:
-        final_answer = f"Không thể lấy được dữ liệu sau {attempts} lần thử do lỗi: {last_error}"
+        if detect_question_language(question) == "en":
+            final_answer = f"Unable to retrieve data after {attempts} attempts due to error: {last_error}"
+        else:
+            final_answer = f"Không thể lấy được dữ liệu sau {attempts} lần thử do lỗi: {last_error}"
 
     # 8. Tính toán thời gian và Ghi Audit Log
     latency_s = round(time.time() - start_time, 3)

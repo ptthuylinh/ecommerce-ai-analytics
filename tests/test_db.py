@@ -1,12 +1,15 @@
 """
-Smoke test cơ bản kiểm tra kết nối CSDL và định dạng output của get_kpi_metrics.
+Smoke and security tests checking DB connection, read-only URI enforcement, and get_kpi_metrics.
 """
+
+import sqlite3
+import pytest
 
 from src.db import get_connection, get_kpi_metrics
 
 
 def test_database_connection(mini_db):
-    """Kiểm tra kết nối tới cơ sở dữ liệu SQLite và sự tồn tại của các bảng chính."""
+    """Verify connection to SQLite database and presence of all 6 core tables."""
     conn = get_connection()
     assert conn is not None
     cursor = conn.cursor()
@@ -22,8 +25,25 @@ def test_database_connection(mini_db):
     assert "order_reviews" in tables
 
 
+def test_get_connection_enforces_readonly(mini_db):
+    """Verify get_connection() strictly enforces SQLite read-only mode (?mode=ro)."""
+    conn = get_connection()
+    try:
+        for stmt in [
+            "CREATE TABLE hack (id INT);",
+            "DELETE FROM orders;",
+            "UPDATE orders SET order_status = 'canceled';",
+            "INSERT INTO customers VALUES ('x', 'y', 0, 'city', 'SP');",
+            "DROP TABLE orders;",
+        ]:
+            with pytest.raises(sqlite3.OperationalError):
+                conn.execute(stmt)
+    finally:
+        conn.close()
+
+
 def test_kpi_metrics_output(mini_db):
-    """Kiểm tra hàm get_kpi_metrics trả về số liệu dương hợp lệ."""
+    """Verify get_kpi_metrics returns valid positive business metrics."""
     kpi = get_kpi_metrics()
     assert kpi["total_orders"] > 0
     assert kpi["total_revenue"] > 0

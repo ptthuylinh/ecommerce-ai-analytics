@@ -12,6 +12,11 @@ import streamlit as st
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from src.db import get_connection  # noqa: E402
+from src.ui.theme import (  # noqa: E402
+    inject_css,
+    register_plotly_template,
+    render_sidebar_nav,
+)
 
 # 1. Cấu hình trang Streamlit
 st.set_page_config(
@@ -20,6 +25,9 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+inject_css()
+register_plotly_template()
 
 
 # 2. Hàm truy vấn nhanh số liệu tổng quan toàn sàn từ DB
@@ -60,11 +68,13 @@ def load_db_overview():
 
 
 def main():
-    # 1. Khởi tạo thanh điều hướng Sidebar
+    # 1. Khởi tạo thanh điều hướng Sidebar thống nhất
     with st.sidebar:
-        st.markdown("### 🧭 Điều hướng hệ thống")
-        st.info("Chọn trang **01_dashboard** ở menu phía trên để mở Bảng điều khiển phân tích.")
-        st.markdown("---")
+        st.markdown("### 🛍️ E-Commerce Analytics")
+        st.caption("Nền tảng Phân tích BI, ML & Trợ lý AI")
+        st.divider()
+        render_sidebar_nav()
+        st.divider()
         st.caption("E-Commerce AI Analytics Platform v2.0")
 
     stats = load_db_overview()
@@ -118,15 +128,31 @@ def main():
                 "Giám sát 6 KPI cốt lõi, tăng trưởng MoM, hiệu quả vận hành giao vận và chân dung khách hàng/thanh toán. "
                 "Hỗ trợ bộ lọc đa chiều (ngày, bang, danh mục) xử lý in-memory siêu tốc."
             )
-            st.info("💡 Truy cập trang **01_dashboard** trên Sidebar.")
+            st.success("⚡ Sẵn sàng hoạt động")
+            try:
+                st.page_link(
+                    "pages/01_dashboard.py",
+                    label="Mở Bảng điều khiển BI (Dashboard)",
+                    icon="📊",
+                )
+            except Exception:
+                pass
     with col2:
         with st.container(border=True):
-            st.markdown("### 👥 02. Phân khúc Khách hàng RFM")
+            st.markdown("### 🧠 02. Phân khúc RFM & Dự báo ML")
             st.markdown(
-                "Phân hạng khách hàng tự động dựa trên Recency, Frequency và Monetary. "
-                "Nhận diện các nhóm khách hàng Champions, Loyal, At-Risk để tối ưu hóa chiến dịch Marketing cá nhân hóa."
+                "Dự báo rủi ro giao hàng trễ (ML Pipeline) và phân hạng khách hàng tự động theo Recency, Frequency, Monetary "
+                "để tối ưu hóa vận hành và chiến dịch Marketing cá nhân hóa."
             )
-            st.success("🎯 Phân hệ đang sẵn sàng tích hợp.")
+            st.success("⚡ Sẵn sàng hoạt động")
+            try:
+                st.page_link(
+                    "pages/02_ml_analytics.py",
+                    label="Mở phân hệ ML & Phân khúc RFM",
+                    icon="🧠",
+                )
+            except Exception:
+                pass
     with col3:
         with st.container(border=True):
             st.markdown("### 🤖 03. Trợ lý AI Đàm thoại")
@@ -153,18 +179,19 @@ def main():
             """
             👈 **Thanh điều hướng Sidebar (bên trái màn hình):**
             - Nhấn vào **`01_dashboard`** trên thanh Sidebar để mở **Bảng điều khiển quản trị (Executive BI Dashboard)**.
+            - Nhấn vào **`02_ml_analytics`** để sử dụng **Mô hình ML dự báo rủi ro giao trễ** và **Phân khúc Khách hàng RFM**.
             - Nhấn vào **`03_ai_agent`** để trò chuyện trực tiếp với **Trợ lý AI Text-to-SQL** (hỏi đáp số liệu kinh doanh).
-            - Toàn bộ 4 tab phân tích (Tổng quan, Giao hàng, Sản phẩm, Khách hàng) được xử lý trực tiếp trong RAM với tốc độ tức thì.
+            - Toàn bộ 4 tab phân tích và mô hình phân tích đều được cache thông minh với tốc độ phản hồi tức thì.
             - Cuối trang Dashboard, bạn có thể sử dụng tính năng **Xuất báo cáo (UC04)** để tải dữ liệu CSV (utf-8-sig) hoặc Excel đa sheet (.xlsx).
             """
         )
         st.write("")
-        c_link1, c_link2 = st.columns(2)
+        c_link1, c_link2, c_link3 = st.columns(3)
         with c_link1:
             try:
                 st.page_link(
                     "pages/01_dashboard.py",
-                    label="📊 Mở ngay 01_dashboard (Executive Dashboard)",
+                    label="01_dashboard (Executive BI)",
                     icon="📊",
                 )
             except Exception:
@@ -172,8 +199,17 @@ def main():
         with c_link2:
             try:
                 st.page_link(
+                    "pages/02_ml_analytics.py",
+                    label="02_ml_analytics (ML & RFM)",
+                    icon="🧠",
+                )
+            except Exception:
+                pass
+        with c_link3:
+            try:
+                st.page_link(
                     "pages/03_ai_agent.py",
-                    label="🤖 Mở ngay 03_ai_agent (Trợ lý AI Text-to-SQL)",
+                    label="03_ai_agent (Trợ lý AI)",
                     icon="🤖",
                 )
             except Exception:

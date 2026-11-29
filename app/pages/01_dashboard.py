@@ -24,6 +24,11 @@ import pandas as pd
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 from src.ui.filters import render_sidebar_filters  # noqa: E402
+from src.ui.theme import (  # noqa: E402
+    inject_css,
+    register_plotly_template,
+    render_sidebar_nav,
+)
 from src.ui.labels import (  # noqa: E402
     state_label,
     category_label,
@@ -54,6 +59,9 @@ st.set_page_config(
     page_icon="📊",
     layout="wide",
 )
+
+inject_css()
+register_plotly_template()
 
 # 2. Bảng màu giao diện chuẩn bản main
 PRIMARY_COLOR = "#1E88E5"      # Xanh dương chính
@@ -1025,13 +1033,16 @@ def render_export_section(kpi_curr, df_orders):
 # ==============================================================================
 
 def main():
-    # 1. Render Sidebar bộ lọc và lấy điều kiện
+    # 1. Render Sidebar bộ lọc và điều hướng thống nhất
     filters = render_sidebar_filters()
+    with st.sidebar:
+        st.divider()
+        render_sidebar_nav()
 
     # 2. Tiêu đề ứng dụng
     start_date = filters["start_date"]
     end_date = filters["end_date"]
-    st.title("🛍️ E-commerce executive analytics dashboard")
+    st.title("📊 E-Commerce Executive Analytics Dashboard")
     st.markdown(
         f"**Khoảng thời gian:** `{start_date} → {end_date}` | "
         "Nền tảng giám sát sức khỏe kinh doanh, vận hành giao vận và phân tích chân dung khách hàng sàn Olist."

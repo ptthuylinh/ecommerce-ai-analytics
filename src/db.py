@@ -13,15 +13,28 @@ import numpy as np
 DB_PATH = os.path.join(os.path.dirname(__file__), "../data/ecommerce.db")
 
 
-def get_connection(db_path=None):
+def get_connection(db_path=None, read_only=True):
     """
-    Tạo kết nối tới SQLite Database.
+    Tạo kết nối tới SQLite Database ở chế độ chỉ đọc (Read-only URI ?mode=ro) mặc định.
     Ưu tiên tham số db_path, sau đó đến biến môi trường ECOMMERCE_DB_PATH / DB_PATH,
     cuối cùng fallback về biến module DB_PATH.
     """
     if db_path is None:
         db_path = os.getenv("ECOMMERCE_DB_PATH") or os.getenv("DB_PATH") or DB_PATH
-    return sqlite3.connect(db_path)
+
+    db_str = str(db_path)
+    if db_str == ":memory:":
+        return sqlite3.connect(db_str)
+
+    if read_only:
+        if db_str.startswith("file:"):
+            uri = db_str if "mode=" in db_str else f"{db_str}?mode=ro"
+        else:
+            norm_path = os.path.abspath(db_str).replace("\\", "/")
+            uri = f"file:{norm_path}?mode=ro"
+        return sqlite3.connect(uri, uri=True)
+
+    return sqlite3.connect(db_str)
 
 
 def _build_filter_clause(filters=None, default_status="delivered"):
